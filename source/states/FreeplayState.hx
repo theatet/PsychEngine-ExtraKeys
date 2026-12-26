@@ -35,6 +35,8 @@ class FreeplayState extends MusicBeatState
 
 	private var iconArray:Array<HealthIcon> = [];
 
+	var display:FreeplayDisplay;
+	var displayedIcon:Int = -1;
 	var bg:FlxSprite;
 	var intendedColor:Int;
 	var colorTween:FlxTween;
@@ -93,6 +95,10 @@ class FreeplayState extends MusicBeatState
 		add(bg);
 		bg.screenCenter();
 
+		display = new FreeplayDisplay();
+		display.setSongs([for (song in songs) song.songName], [for (song in songs) song.songCharacter]);
+		add(display);
+
 		grpSongs = new FlxTypedGroup<Alphabet>();
 		add(grpSongs);
 
@@ -107,7 +113,7 @@ class FreeplayState extends MusicBeatState
 
 			Mods.currentModDirectory = songs[i].folder;
 			var icon:HealthIcon = new HealthIcon(songs[i].songCharacter);
-			icon.sprTracker = songText;
+			icon.sprTracker = null;
 
 			
 			// too laggy with a lot of songs, so i had to recode the logic for it
@@ -150,7 +156,7 @@ class FreeplayState extends MusicBeatState
 		add(missingText);
 
 		if(curSelected >= songs.length) curSelected = 0;
-		bg.color = songs[curSelected].color;
+		if (songs.length > 0) bg.color = songs[curSelected].color;
 		intendedColor = bg.color;
 		lerpSelected = curSelected;
 
@@ -168,10 +174,12 @@ class FreeplayState extends MusicBeatState
 		bottomText.scrollFactor.set();
 		add(bottomText);
 		
+		scoreText.visible = diffText.visible = scoreBG.visible = bottomText.visible = bottomBG.visible = false;
+
 		player = new MusicPlayer(this);
 		add(player);
 		
-		changeSelection();
+		if (songs.length > 0) changeSelection();
 		updateTexts();
 		super.create();
 	}
@@ -197,6 +205,12 @@ class FreeplayState extends MusicBeatState
 	var holdTime:Float = 0;
 	override function update(elapsed:Float)
 	{
+		if (songs.length == 0)
+		{
+			if (controls.BACK || controls.ACCEPT) MusicBeatState.switchState(new MainMenuState());
+			super.update(elapsed);
+			return;
+		}
 		if (FlxG.sound.music.volume < 0.7)
 		{
 			FlxG.sound.music.volume += 0.5 * FlxG.elapsed;
@@ -226,6 +240,11 @@ class FreeplayState extends MusicBeatState
 			scoreText.text = 'PERSONAL BEST: ' + lerpScore + ' (' + ratingSplit.join('.') + '%)';
 			positionHighscore();
 			
+			if (FlxG.mouse.justPressed)
+			{
+				var clicked = display.rowAt(FlxG.mouse.x, FlxG.mouse.y);
+				if (clicked >= 0 && clicked != curSelected) changeSelection(clicked - curSelected);
+			}
 			if(songs.length > 1)
 			{
 				if(FlxG.keys.justPressed.HOME)
@@ -531,33 +550,22 @@ class FreeplayState extends MusicBeatState
 		diffText.x -= diffText.width / 2;
 	}
 
-	var _drawDistance:Int = 4;
-	var _lastVisibles:Array<Int> = [];
 	public function updateTexts(elapsed:Float = 0.0)
 	{
-		lerpSelected = FlxMath.lerp(curSelected, lerpSelected, Math.exp(-elapsed * 9.6));
-		for (i in _lastVisibles)
+		display.refresh(curSelected, lastDifficultyName, lerpScore, lerpRating, elapsed);
+		if (displayedIcon != curSelected && songs.length > 0)
 		{
-			grpSongs.members[i].visible = grpSongs.members[i].active = false;
-			iconArray[i].visible = iconArray[i].active = false;
-		}
-		_lastVisibles = [];
-
-		var min:Int = Math.round(Math.max(0, Math.min(songs.length, lerpSelected - _drawDistance)));
-		var max:Int = Math.round(Math.max(0, Math.min(songs.length, lerpSelected + _drawDistance)));
-		for (i in min...max)
-		{
-			var item:Alphabet = grpSongs.members[i];
-			item.visible = item.active = true;
-			item.x = ((item.targetY - lerpSelected) * item.distancePerItem.x) + item.startPosition.x;
-			item.y = ((item.targetY - lerpSelected) * 1.3 * item.distancePerItem.y) + item.startPosition.y;
-
-			var icon:HealthIcon = iconArray[i];
+			if (displayedIcon >= 0 && displayedIcon < iconArray.length)
+				iconArray[displayedIcon].visible = iconArray[displayedIcon].active = false;
+			displayedIcon = curSelected;
+			var icon = iconArray[displayedIcon];
+			icon.scale.set(1.25, 1.25);
+			icon.updateHitbox();
+			icon.setPosition(922, 190);
+			icon.alpha = 1;
 			icon.visible = icon.active = true;
-			_lastVisibles.push(i);
 		}
 	}
-
 	override function destroy():Void
 	{
 		super.destroy();
