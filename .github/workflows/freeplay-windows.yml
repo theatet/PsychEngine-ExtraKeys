@@ -53,7 +53,17 @@ jobs:
           New-Item -ItemType Directory -Force $lib | Out-Null
           haxelib setup $lib
           if ($LASTEXITCODE -ne 0) { throw 'haxelib setup failed' }
-          foreach ($name in @('lime','openfl','flixel','flixel-addons','flixel-ui','flixel-tools','SScript','hxCodec','tjson','hxcpp')) {
+          foreach ($spec in @(
+            @('lime','8.1.2'), @('openfl','9.3.3'), @('flixel','5.6.1'),
+            @('flixel-addons','3.2.1'), @('flixel-ui','2.5.0'),
+            @('flixel-tools','1.5.1'), @('tjson','1.4.0'), @('hxcpp','4.3.2')
+          )) {
+            haxelib install $spec[0] $spec[1] --always
+            if ($LASTEXITCODE -ne 0) { throw "Could not install $($spec[0])" }
+            haxelib set $spec[0] $spec[1]
+            if ($LASTEXITCODE -ne 0) { throw "Could not select $($spec[0])" }
+          }
+          foreach ($name in @('SScript','hxCodec')) {
             haxelib install $name --always
             if ($LASTEXITCODE -ne 0) { throw "Could not install $name" }
           }
@@ -65,6 +75,8 @@ jobs:
             haxelib git $spec[0] $spec[1] $spec[2]
             if ($LASTEXITCODE -ne 0) { throw "Could not install $($spec[0])" }
           }
+          git -C (Join-Path $lib 'flxanimate/git') checkout 6d11b11f65f822a2a2ad01018fa8bcea0437bf5a
+          if ($LASTEXITCODE -ne 0) { throw 'Could not select compatible flxanimate' }
       - name: Build Windows
         shell: pwsh
         run: |
