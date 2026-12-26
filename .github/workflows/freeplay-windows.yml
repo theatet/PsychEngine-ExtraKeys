@@ -1,0 +1,75 @@
+name: Build Freeplay for Windows
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !assets/songs/**
+            !assets/data/**
+            !assets/videos/**
+            !example_mods/**
+            !*.ogg
+            !*.oga
+            !*.mp3
+            !*.wav
+            !*.flac
+            !*.m4a
+            !*.aac
+            !*.opus
+            !*.mid
+            !*.midi
+            !*.mp4
+            !*.webm
+            !*.mov
+      - name: Install Haxe
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = Join-Path $env:RUNNER_TEMP 'haxe.zip'
+          $dir = Join-Path $env:RUNNER_TEMP 'haxe'
+          Invoke-WebRequest 'https://github.com/HaxeFoundation/haxe/releases/download/4.3.7/haxe-4.3.7-win64.zip' -OutFile $zip
+          Expand-Archive $zip $dir
+          $haxe = Get-ChildItem $dir -Recurse -Filter haxe.exe | Select-Object -First 1
+          $haxe.DirectoryName | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Install libraries
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $lib = Join-Path $env:RUNNER_TEMP 'haxelib'
+          New-Item -ItemType Directory -Force $lib | Out-Null
+          haxelib setup $lib
+          if ($LASTEXITCODE -ne 0) { throw 'haxelib setup failed' }
+          foreach ($name in @('lime','openfl','flixel','flixel-addons','flixel-ui','flixel-tools','SScript','hxCodec','tjson','hxcpp')) {
+            haxelib install $name --always
+            if ($LASTEXITCODE -ne 0) { throw "Could not install $name" }
+          }
+          foreach ($spec in @(
+            @('flxanimate','https://github.com/ShadowMario/flxanimate','dev'),
+            @('linc_luajit','https://github.com/superpowers04/linc_luajit','master'),
+            @('hxdiscord_rpc','https://github.com/MAJigsaw77/hxdiscord_rpc','main')
+          )) {
+            haxelib git $spec[0] $spec[1] $spec[2]
+            if ($LASTEXITCODE -ne 0) { throw "Could not install $($spec[0])" }
+          }
+      - name: Build Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($dir in @('assets/songs','assets/data','example_mods')) {
+            New-Item -ItemType Directory -Force $dir | Out-Null
+          }
+          haxelib run lime build windows -release
+          if ($LASTEXITCODE -ne 0) { throw 'Windows build failed' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PsychEngine-Windows
+          path: export/release/windows/bin/
+          if-no-files-found: error
