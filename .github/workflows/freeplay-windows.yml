@@ -14,6 +14,7 @@ jobs:
             /*
             !assets/songs/**
             !assets/data/**
+            !assets/shared/data/**
             !assets/videos/**
             !example_mods/**
             !*.ogg
@@ -77,10 +78,15 @@ jobs:
           }
           git -C (Join-Path $lib 'flxanimate/git') checkout 6d11b11f65f822a2a2ad01018fa8bcea0437bf5a
           if ($LASTEXITCODE -ne 0) { throw 'Could not select compatible flxanimate' }
+          git -C (Join-Path $lib 'hxdiscord_rpc/git') checkout a6082cc69eba4491f1e075a0bf074439edf6e507
+          if ($LASTEXITCODE -ne 0) { throw 'Could not select compatible hxdiscord_rpc' }
+          git -C (Join-Path $lib 'hxdiscord_rpc/git') submodule update --init --recursive
+          if ($LASTEXITCODE -ne 0) { throw 'Could not initialize Discord RPC library' }
       - name: Build Windows
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          & ./.github/prepare-demo.ps1
           foreach ($dir in @('assets/songs','assets/data','example_mods')) {
             New-Item -ItemType Directory -Force $dir | Out-Null
           }
