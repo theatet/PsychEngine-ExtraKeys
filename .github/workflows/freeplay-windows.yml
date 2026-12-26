@@ -29,7 +29,7 @@ jobs:
             !*.mp4
             !*.webm
             !*.mov
-      - name: Install Haxe
+      - name: Install Haxe and Neko
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -39,6 +39,12 @@ jobs:
           Expand-Archive $zip $dir
           $haxe = Get-ChildItem $dir -Recurse -Filter haxe.exe | Select-Object -First 1
           $haxe.DirectoryName | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          $nekoZip = Join-Path $env:RUNNER_TEMP 'neko.zip'
+          $nekoDir = Join-Path $env:RUNNER_TEMP 'neko'
+          Invoke-WebRequest 'https://github.com/HaxeFoundation/neko/releases/download/v2-4-1/neko-2.4.1-win64.zip' -OutFile $nekoZip
+          Expand-Archive $nekoZip $nekoDir
+          $neko = Get-ChildItem $nekoDir -Recurse -Filter neko.dll | Select-Object -First 1
+          $neko.DirectoryName | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - name: Install libraries
         shell: pwsh
         run: |
